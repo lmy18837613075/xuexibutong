@@ -8,3 +8,5 @@ build/
 apk/keystore/
 .idea/
 .DS_Store
+server/data/
+server/access.log

@@ -287,6 +287,16 @@ public class SignActivity extends Activity {
         tLp.leftMargin = dp(12);
         bar.addView(title, tLp);
 
+        TextView share = pill("分享", 0xFF3B2A66, 0x4DFFFFFF);
+        share.setPadding(dp(13), dp(7), dp(13), dp(7));
+        share.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                shareLink();
+            }
+        });
+        bar.addView(share);
+
         TextView ref = pill("扫描", 0xFF3B2A66, 0x4DFFFFFF);
         ref.setPadding(dp(13), dp(7), dp(13), dp(7));
         ref.setOnClickListener(new View.OnClickListener() {
@@ -454,6 +464,52 @@ public class SignActivity extends Activity {
         if (locPill != null) {
             locPill.setText(locLabel());
         }
+    }
+
+    /**
+     * 生成一条代签链接发给朋友：服务端托管会话，朋友打开链接就能替你签，
+     * 二维码签到让朋友现场拍二维码照片上传（页面用 jsQR 解 enc）。
+     */
+    private void shareLink() {
+        if (acc == null || !acc.ready()) {
+            Toast.makeText(this, "先登录学习通账号再分享", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        setStatus("正在生成代签链接…");
+        final StringBuilder dbg = new StringBuilder();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final String[] err = new String[1];
+                final String url = CxShare.create(acc.cookie, acc.deviceCode, acc.name,
+                        posLat, posLon, posAddr, 2 * 60 * 60, dbg, err);
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (url == null) {
+                            setStatus("分享失败 · " + (err[0] == null ? "未知原因" : err[0]));
+                            Toast.makeText(SignActivity.this,
+                                    "分享失败：" + (err[0] == null ? "未知原因" : err[0]),
+                                    Toast.LENGTH_LONG).show();
+                            return;
+                        }
+                        copy(url, "链接已复制");
+                        setStatus("代签链接已生成 · 2 小时内有效 · " + url);
+                        Intent send = new Intent(Intent.ACTION_SEND);
+                        send.setType("text/plain");
+                        send.putExtra(Intent.EXTRA_SUBJECT, "帮我签个到");
+                        send.putExtra(Intent.EXTRA_TEXT,
+                                "帮我签个到，点开这个链接就能签（2 小时内有效）：" + "\n" + url);
+                        try {
+                            startActivity(Intent.createChooser(send, "发给朋友代签"));
+                        } catch (Throwable t) {
+                            Toast.makeText(SignActivity.this, "没有可用的分享应用，链接已复制",
+                                    Toast.LENGTH_LONG).show();
+                        }
+                    }
+                });
+            }
+        }).start();
     }
 
     /** 演示用：五种签到类型各一条，验证卡片渲染与按钮状态。 */
