@@ -1,4 +1,4 @@
-# 学习不通 · zuoyene
+# 学习不通
 
 把散在几十门课里的学习通（超星）作业和考试，拉成一张能一眼看完的清单；点一条，直接进到学习通里那份作业的详情页。
 
@@ -6,11 +6,11 @@
 
 Android 6.0+ / 单 APK / 无第三方依赖 / 无 Gradle。
 
-**[⬇ 下载 zuoyene-v14.apk](https://github.com/lmy18837613075/zuoyene/releases/download/v14/zuoyene-v14.apk)**（184.9 KB） · [Releases](https://github.com/lmy18837613075/zuoyene/releases)
+**[⬇ 下载 xuexibutong-v14.apk](https://github.com/lmy18837613075/xuexibutong/releases/download/v14/xuexibutong-v14.apk)**（184.9 KB） · [Releases](https://github.com/lmy18837613075/xuexibutong/releases)
 
 ```
-release/zuoyene-v13.apk   132.9 KB   # 只有作业清单
-release/zuoyene-v14.apk   184.9 KB   # + 代签到
+release/xuexibutong-v13.apk   132.9 KB   # 只有作业清单
+release/xuexibutong-v14.apk   184.9 KB   # + 代签到
 ```
 包名 `com.dsh.cxtodo`，minSdk 23，targetSdk 34。
 
@@ -137,7 +137,7 @@ powershell -ExecutionPolicy Bypass -File apk\build.ps1
 
 ## 安装与开启跳转
 
-1. 装 `release/zuoyene-v14.apk`
+1. 装 `release/xuexibutong-v14.apk`
 2. **设置 → 无障碍 → 已下载的应用 → 学习不通 → 作业跳转 → 开启**
 3. app 内首次点卡片若服务没开，会弹三选一：`去开启` / `应用内打开` / `取消`
 

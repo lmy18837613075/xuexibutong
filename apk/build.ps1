@@ -1,4 +1,4 @@
-# 作业哨兵 APK 构建脚本（不依赖 Gradle：aapt2 -> javac -> d8 -> zipalign -> apksigner）
+# 学习不通 APK 构建脚本（不依赖 Gradle：aapt2 -> javac -> d8 -> zipalign -> apksigner）
 # 用法：powershell -ExecutionPolicy Bypass -File build.ps1
 $ErrorActionPreference = 'Stop'
 

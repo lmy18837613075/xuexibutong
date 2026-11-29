@@ -1,6 +1,6 @@
 # 学习不通 v14 · 代签到
 
-APK：`release/zuoyene-v14.apk`（184.9 KB，minSdk 23 / Android 6.0+，targetSdk 34，应用名「学习不通」）
+APK：`release/xuexibutong-v14.apk`（184.9 KB，minSdk 23 / Android 6.0+，targetSdk 34，应用名「学习不通」）
 
 v14 只加了一件事：**代签到**。作业清单的抓取、四分区、无损跳转全部沿用 v13，没有改动。
 
