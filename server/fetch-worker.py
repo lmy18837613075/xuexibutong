@@ -27,7 +27,9 @@ from socketserver import ThreadingMixIn
 PORT = int(os.environ.get("CXFETCH_PORT", "8094"))
 UA = ("Mozilla/5.0 (Linux; Android 14; 23127PN0CC) AppleWebKit/537.36"
       " (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36")
-ALLOW = re.compile(r"^https://([a-z0-9-]+\.)*(chaoxing\.com|aichaoxing\.com)(/|$)", re.I)
+ALLOW = re.compile(
+    r"^https://([a-z0-9-]+\.)*(chaoxing\.com|aichaoxing\.com|easemob\.com|easecdn\.com)(/|$)",
+    re.I)
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -44,18 +46,25 @@ def do_fetch(body):
         return {"code": 0, "text": "blocked: url not in allowlist"}
     data = None
     form = body.get("form")
+    raw = body.get("body")
     if form:
         data = urllib.parse.urlencode(form).encode("utf-8")
+    elif isinstance(raw, str):
+        data = raw.encode("utf-8")
     method = (body.get("method") or "GET").upper()
     req = urllib.request.Request(url, data=data, method=method)
     req.add_header("User-Agent", UA)
     req.add_header("Cookie", body.get("cookie") or "")
     req.add_header("Referer", body.get("referer") or "https://mobilelearn.chaoxing.com/")
     req.add_header("X-Requested-With", "XMLHttpRequest")
-    if data is not None:
+    if data is not None and form:
         req.add_header("Content-Type", "application/x-www-form-urlencoded;charset=UTF-8")
     if "aichaoxing.com" in url:
         req.add_header("Host", "mobilelearn.chaoxing.com")
+    # 中继调用方可以覆盖任意头（IM 通道要 Bearer token / Easemob UA）
+    for k, v in (body.get("headers") or {}).items():
+        if k and v is not None:
+            req.add_header(str(k), str(v))
     opener = urllib.request.build_opener() if body.get("follow") else _opener
     try:
         r = opener.open(req, timeout=int(body.get("timeout") or 20))

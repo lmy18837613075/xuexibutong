@@ -39,6 +39,14 @@ APP_KEY = os.environ.get("CXSHARE_KEY", "CHANGE_ME_BEFORE_DEPLOY")
 OBF_KEY = b"xuexibutong-2026-cxshare"
 PORT = int(os.environ.get("CXSHARE_PORT", "8093"))
 FETCH = os.environ.get("CXSHARE_FETCH", "")
+# 阿里云 IP 在 mobilelearn/mooc1 侧被封（返回「当前ip 已被封禁」），这几类域名必须走家宽；
+# 而 sso 与环信（easemob/easecdn）机房可直连，直连快很多
+RELAY_DOMAINS = ("mobilelearn.chaoxing.com", "mooc1.chaoxing.com", "mooc1-1.chaoxing.com",
+                 "mooc1-api.chaoxing.com", "data-xxt.aichaoxing.com")
+
+
+def needs_relay(url):
+    return any(("//" + d) in (url or "") for d in RELAY_DOMAINS)
 TTL_DEFAULT = 7200
 TTL_MAX = 6 * 3600
 WINDOW_MS = 3 * 3600 * 1000
@@ -50,6 +58,18 @@ MOOC = "https://mooc1.chaoxing.com"
 
 UA = ("Mozilla/5.0 (Linux; Android 14; 23127PN0CC) AppleWebKit/537.36"
       " (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36")
+
+# ---------------------------------------------------------------- IM（环信）通道
+SSO_USER = "https://sso.chaoxing.com/apis/login/userLogin4Uname.do"
+EM_TOKEN = "https://a1-vip6.easemob.com/cx-dev/cxstudy/token"
+EM_GROUPS = ("https://a1-vip6.easemob.com/cx-dev/cxstudy/users/%s/joined_chatgroups"
+             "?detail=true&version=v3&pagenum=1&pagesize=200")
+EM_ROAM = "https://a1-vip6.easecdn.com/cx-dev/cxstudy/users/%s/messageroaming"
+UA_EM = "Easemob-SDK(Android) 4.9.0.1"
+RE_SIGN_URL = re.compile(r"newsign/preSign\?courseId=(\d+)&classId=(\d+)&activePrimaryId=(\d+)")
+RE_IM_TITLE = re.compile(r'"title":"([^"]{0,80})"')
+RE_IM_ATYPE = re.compile(r'"atype":(\d+)')
+RE_IM_SUB = re.compile(r'"subTitle":"([^"]{0,40})"')
 
 RE_CODE = re.compile(r"code='\+'([0-9a-zA-Z]+)'")
 RE_NAME_A = re.compile(r'messageName"\s*:\s*"([^"]+)"')
@@ -171,7 +191,7 @@ def http_req(method, url, cookie, referer, form=None, follow=False, timeout=15):
 
     配置了 CXSHARE_FETCH 时，真正的请求交给家庭宽带那台机器发（机房 IP 会被学习通 403）。
     """
-    if FETCH and ("chaoxing.com" in url or "aichaoxing.com" in url):
+    if FETCH and needs_relay(url):
         try:
             return _via_fetch(method, url, cookie, referer, form, follow, timeout)
         except Exception as e:
@@ -204,6 +224,39 @@ def http_req(method, url, cookie, referer, form=None, follow=False, timeout=15):
     charset = "utf-8"
     text = raw.decode(charset, "replace")
     return code, text
+
+
+def http_raw(method, url, headers=None, body=None, timeout=20):
+    """带任意 header / 原始 body 的请求；chaoxing 与环信域名都走家宽中继。"""
+    headers = headers or {}
+    if FETCH and needs_relay(url):
+        payload = {"url": url, "method": method, "headers": headers,
+                   "body": body, "follow": False, "timeout": timeout}
+        try:
+            req = urllib.request.Request(FETCH, data=json.dumps(payload).encode("utf-8"),
+                                         method="POST")
+            req.add_header("Content-Type", "application/json")
+            r = urllib.request.urlopen(req, timeout=timeout + 15)
+            d = json.loads(r.read().decode("utf-8"))
+            return int(d.get("code") or 0), d.get("text") or ""
+        except Exception as e:
+            return 0, "relay:" + str(e)
+    req = urllib.request.Request(url, data=(body.encode("utf-8") if isinstance(body, str) else body),
+                                 method=method)
+    for k, v in headers.items():
+        if k and v is not None:
+            req.add_header(str(k), str(v))
+    opener = _opener
+    try:
+        r = opener.open(req, timeout=timeout)
+        return r.getcode(), r.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:
+        try:
+            return e.code, e.read().decode("utf-8", "replace")
+        except Exception:
+            return e.code, ""
+    except Exception as e:
+        return 0, "net:" + str(e)
 
 
 def http_get(url, cookie, referer=None):
@@ -304,6 +357,235 @@ def fill_info(cookie, a):
     if not a.get("classId"):
         a["classId"] = str(data.get("clazzid") or "")
     return a
+
+
+# ---------------------------------------------------------------- 协议：IM 消息通道
+
+_im_cache = {}
+_im_lock = threading.Lock()
+
+
+def _msg_time(sub):
+    """消息里的 "11-27 08:18" 只有月日时分，补齐当前年份。"""
+    m = re.match(r"(\d{1,2})-(\d{1,2})\s+(\d{1,2}):(\d{1,2})", (sub or "").strip())
+    if not m:
+        return 0
+    y = time.localtime().tm_year
+    try:
+        t = time.mktime((y, int(m.group(1)), int(m.group(2)),
+                         int(m.group(3)), int(m.group(4)), 0, 0, 0, -1))
+        if t * 1000 - now_ms() > 86400000:
+            t = time.mktime((y - 1, int(m.group(1)), int(m.group(2)),
+                             int(m.group(3)), int(m.group(4)), 0, 0, 0, -1))
+        return int(t * 1000)
+    except Exception:
+        return 0
+
+
+def im_credential(cookie):
+    """cookie → {token, uname}；失败返回 None。结果缓存 30 分钟。"""
+    with _im_lock:
+        c = _im_cache.get(cookie)
+        if c and time.time() - c["ts"] < 1800:
+            return c
+    code, body = http_req("GET", SSO_USER, cookie, "https://i.chaoxing.com/")
+    if code != 200 or not body:
+        return None
+    try:
+        im_acc = ((json.loads(body) or {}).get("msg") or {}).get("accountInfo", {}).get("imAccount") or {}
+    except Exception:
+        return None
+    uname = str(im_acc.get("username") or im_acc.get("uid") or "")
+    pwd = str(im_acc.get("password") or "")
+    if not uname or not pwd:
+        return None
+    payload = json.dumps({"grant_type": "password", "username": uname, "password": pwd})
+    code, body = http_raw("POST", EM_TOKEN,
+                          {"Content-Type": "application/x-www-form-urlencoded", "User-Agent": UA_EM},
+                          payload)
+    if code != 200 or not body:
+        return None
+    try:
+        tok = json.loads(body) or {}
+    except Exception:
+        return None
+    token = str(tok.get("access_token") or "")
+    if not token:
+        return None
+    uname2 = str((tok.get("user") or {}).get("username") or uname)
+    cred = {"token": token, "uname": uname2, "ts": time.time()}
+    with _im_lock:
+        _im_cache[cookie] = cred
+    return cred
+
+
+def im_groups(cred):
+    code, body = http_raw("GET", EM_GROUPS % cred["uname"],
+                          {"Authorization": "Bearer " + cred["token"], "User-Agent": UA_EM})
+    if code != 200 or not body:
+        return []
+    try:
+        arr = (json.loads(body) or {}).get("data") or []
+    except Exception:
+        return []
+    out = []
+    for g in arr:
+        try:
+            gid = str(g.get("id") or "")
+            if not gid:
+                continue
+            name = str(g.get("name") or "")
+            course = ""
+            try:
+                course = ((json.loads(g.get("description") or "{}") or {})
+                          .get("courseInfo") or {}).get("coursename") or ""
+            except Exception:
+                course = ""
+            out.append({"chatId": gid, "name": name, "courseName": course or name})
+        except Exception:
+            continue
+    return out
+
+
+def im_roam(cred, group):
+    payload = json.dumps({"end": "-1", "queue": group["chatId"] + "@conference.easemob.com",
+                          "start": "-1"})
+    code, body = http_raw("POST", EM_ROAM % cred["uname"],
+                          {"Authorization": "Bearer " + cred["token"], "User-Agent": UA_EM,
+                           "Content-Type": "text/plain;charset=UTF-8"}, payload)
+    if code != 200 or not body:
+        return []
+    try:
+        msgs = ((json.loads(body) or {}).get("data") or {}).get("msgs") or []
+    except Exception:
+        return []
+    out = []
+    for m in msgs:
+        b64 = m.get("msg") if isinstance(m, dict) else None
+        if not b64:
+            continue
+        try:
+            text = base64.b64decode(b64).decode("utf-8", "replace")
+        except Exception:
+            continue
+        hit = RE_SIGN_URL.search(text)
+        if not hit:
+            continue
+        t = RE_IM_TITLE.search(text)
+        st = RE_IM_SUB.search(text)
+        at = RE_IM_ATYPE.search(text)
+        sub = st.group(1) if st else ""
+        out.append({
+            "courseId": hit.group(1),
+            "classId": hit.group(2),
+            "activeId": hit.group(3),
+            "title": t.group(1) if t else "签到",
+            "subTitle": sub,
+            "atype": int(at.group(1)) if at else 0,
+            "startTime": _msg_time(sub),
+            "courseName": group.get("courseName") or "",
+        })
+    return out
+
+
+def guess_other_id(title):
+    t = title or ""
+    if "二维码" in t:
+        return "2"
+    if "手势" in t:
+        return "3"
+    if "位置" in t:
+        return "4"
+    if "签到码" in t or "数字" in t:
+        return "5"
+    return "0"
+
+
+def _fill_many(cookie, items):
+    """窗口内的活动逐条补 otherId；并发跑，单条失败不影响其它。"""
+    if not items:
+        return
+    try:
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=4) as ex:
+            list(ex.map(lambda a: fill_info(cookie, a), items))
+    except Exception:
+        for a in items:
+            fill_info(cookie, a)
+
+
+def scan_via_im(cookie):
+    """IM 消息通道；不可用时返回 None（调用方回退课程扫描）。"""
+    cred = im_credential(cookie)
+    if not cred:
+        return None
+    groups = im_groups(cred)
+    if not groups:
+        return None
+    ngroups = len(groups)
+    try:
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=6) as ex:
+            results = list(ex.map(lambda g: im_roam(cred, g), groups))
+    except Exception:
+        results = [im_roam(cred, g) for g in groups]
+    hits = []
+    for r in results:
+        hits.extend(r or [])
+    now = now_ms()
+    items = []
+    seen = set()
+    for h in hits:
+        aid = h["activeId"]
+        if aid in seen:
+            continue
+        seen.add(aid)
+        if h["startTime"] > 0 and now - h["startTime"] > WINDOW_MS:
+            continue
+        items.append({
+            "activeId": aid,
+            "courseId": h["courseId"],
+            "classId": h["classId"],
+            "courseName": h["courseName"],
+            "title": h["title"] or "签到",
+            "otherId": guess_other_id(h["title"]),
+            "startTime": h["startTime"],
+            "endTime": 0,
+            "ext": "",
+            "subTitle": h["subTitle"],
+        })
+    _fill_many(cookie, items[:24])
+    return items, ngroups
+
+
+def scan_all(cookie):
+    """返回 (items, source, count)；items 为 None 表示两条通道都没拿到东西。"""
+    got = scan_via_im(cookie)
+    if got is not None:
+        items, ngroups = got
+        return items, "im", ngroups
+    courses = fetch_courses(cookie)
+    if not courses:
+        return None, "none", 0
+    out = []
+    for c in courses:
+        for a in fetch_activities(cookie, c):
+            out.append(fill_info(cookie, a))
+    return out, "course", len(courses)
+
+
+def find_activity(cookie, active_id):
+    """按 activeId 补齐 courseId/classId（IM 优先）。"""
+    got = scan_via_im(cookie)
+    if got is not None:
+        for a in got[0]:
+            if a["activeId"] == active_id:
+                return a
+    for c in fetch_courses(cookie):
+        for it in fetch_activities(cookie, c):
+            if it["activeId"] == active_id:
+                return fill_info(cookie, it)
+    return None
 
 
 def fetch_name(cookie):
@@ -521,7 +803,7 @@ function loadState(){
     ITEMS=d.items||[];
     document.getElementById('cnt').textContent=ITEMS.filter(function(a){return a.state==='todo';}).length;
     document.getElementById('who').textContent='替 '+d.account+' 签到 · 链接剩余 '+d.left+' 分钟';
-    document.getElementById('tip').textContent=d.scanned?('已扫 '+d.scanned+' 门课 · '+fmt(d.at)+' 刷新'):'没有进行中的签到';
+    document.getElementById('tip').textContent=d.scanned?('已扫 '+d.scanned+(d.source==='im'?' 个班级群':' 门课')+' · '+fmt(d.at)+' 刷新'):'没有进行中的签到';
     render();
   }).catch(function(e){document.getElementById('tip').textContent='网络错误：'+e;});
 }
@@ -792,10 +1074,10 @@ class Handler(BaseHTTPRequestHandler):
         courses = fetch_courses(cookie)
         if not courses:
             return self._json({"error": "拿不到课程列表，登录可能已失效"}, 200)
-        items = []
-        for c in courses:
-            for a in fetch_activities(cookie, c):
-                items.append(fill_info(cookie, a))
+        items, source, count = scan_all(cookie)
+        if items is None:
+            return self._json({"error": "拿不到课程列表，登录可能已失效"}, 200)
+        courses = count
         items.sort(key=lambda x: x.get("startTime") or 0, reverse=True)
         left = max(0, int((s["expire"] - time.time()) / 60))
         for a in items:
@@ -803,7 +1085,8 @@ class Handler(BaseHTTPRequestHandler):
         return self._json({
             "account": mask(s.get("name"), s.get("uid")),
             "items": items,
-            "scanned": len(courses),
+            "scanned": courses,
+            "source": source,
             "at": now_ms(),
             "left": left,
         })
@@ -820,16 +1103,12 @@ class Handler(BaseHTTPRequestHandler):
              "classId": str(body.get("classId") or ""), "otherId": "0", "ext": ""}
         a = fill_info(s["cookie"], a)
         if not a.get("courseId") or not a.get("classId"):
-            # 从活动列表里补齐 courseId/classId
-            for c in fetch_courses(s["cookie"]):
-                for it in fetch_activities(s["cookie"], c):
-                    if it["activeId"] == aid:
-                        a.update({"courseId": it["courseId"], "classId": it["classId"],
-                                  "otherId": it["otherId"], "ext": it["ext"],
-                                  "title": it.get("title")})
-                        break
-                if a.get("classId"):
-                    break
+            # 从活动里补齐 courseId/classId（IM 优先，避免逐门课 36 个请求）
+            hit = find_activity(s["cookie"], aid)
+            if hit:
+                a.update({"courseId": hit["courseId"], "classId": hit["classId"],
+                          "otherId": hit["otherId"], "ext": hit.get("ext") or "",
+                          "title": hit.get("title")})
         err = presign(s, a)
         if err:
             return self._json({"ok": False, "hint": "presign", "message": err})

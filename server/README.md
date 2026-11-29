@@ -106,7 +106,36 @@ App ──► VPS /s/api/session            存会话，换 token
                                               mobilelearn.chaoxing.com
 ```
 
-`fetch-worker.py` 只放行 `*.chaoxing.com` / `*.aichaoxing.com`（白名单，不是开放代理）。
+`fetch-worker.py` 只放行 `*.chaoxing.com` / `*.aichaoxing.com` / `*.easemob.com` / `*.easecdn.com`
+（白名单，不是开放代理）。
+
+**只有被封的域名才走中继**：实测阿里云直连 `mooc1.chaoxing.com` 403、`mobilelearn.chaoxing.com`
+直接回 `{"errorMsg":"当前ip [47.105.119.112] 已被封禁"}`，但 `sso.chaoxing.com` 与环信
+（`a1-vip6.easemob.com` / `a1-vip6.easecdn.com`）都通。所以 `RELAY_DOMAINS` 只包含
+mobilelearn / mooc1 / mooc1-api / data-xxt.aichaoxing，其余直连——这一条把 IM 扫描从
+34 秒降到 4.5 秒。
+
+## 签到数据：走班级群消息（IM）
+
+和 App 侧同一套路（App 端是 `CxImClient.java`，见 [apk/README-v15.md](../apk/README-v15.md)）：
+
+```
+GET  sso.chaoxing.com/apis/login/userLogin4Uname.do   → msg.accountInfo.imAccount{username,password}
+POST a1-vip6.easemob.com/cx-dev/cxstudy/token         → access_token
+GET  .../users/<username>/joined_chatgroups           → 39 个班级群
+POST .../users/<username>/messageroaming              → 群消息里的 preSign 三元组
+```
+
+`api_state` 先跑 `scan_via_im()`，拿不到凭据才回退 `fetch_courses()` + 逐门 `activelist`；
+`api_sign` 缺 courseId/classId 时也用 `find_activity()` 先在消息里找，不再遍历 36 门课。
+
+实测（本机 → 服务器）：
+
+| | 逐门课程 | 消息通道 |
+| --- | --- | --- |
+| 请求 | 1 课程页 + 36 activelist + N 详情，全走中继 | sso+token+群列表+39 漫游（全直连）+ 0~3 详情（中继） |
+| 耗时 | 34 s | **4.5 s** |
+
 
 ### 三条链路都得在线
 
