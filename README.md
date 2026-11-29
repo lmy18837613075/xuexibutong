@@ -73,7 +73,7 @@ GET .../mooc-ans{path}&start=0&size=50                             # 作业/考�
 落点 com.chaoxing.mobile.webapp.ui.WebAppCommonViewer
 ```
 
-实现上踩平过的坑，都写在 [apk/README-v13.md](apk/README-v13.md)（v14 的代签到实现细节在 [apk/README-v14.md](apk/README-v14.md)）：
+实现上踩平过的坑，都写在 [apk/README-v13.md](apk/README-v13.md)（v14 的代签到实现细节在 [apk/README-v14.md](apk/README-v14.md)，v15 的消息通道在 [apk/README-v15.md](apk/README-v15.md)）：
 
 - `getRootInActiveWindow()` 在学习通身上只返回 **1 个空壳子节点** → 改用 `getWindows()` 遍历所有窗口，取节点最多的那个学习通窗口
 - 「作业」用精确匹配永远匹配不到，实际文本是 **「作业/考试」** → 包含匹配 + 「更多」兜底
@@ -183,7 +183,7 @@ powershell -ExecutionPolicy Bypass -File apk\build.ps1
 
 ## 安装与开启跳转
 
-1. 装 `release/xuexibutong-v14.apk`
+1. 装 `release/xuexibutong-v15.apk`
 2. **设置 → 无障碍 → 已下载的应用 → 学习不通 → 作业跳转 → 开启**
 3. app 内首次点卡片若服务没开，会弹三选一：`去开启` / `应用内打开` / `取消`
 
