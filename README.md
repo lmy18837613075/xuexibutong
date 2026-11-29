@@ -6,13 +6,14 @@
 
 Android 6.0+ / 单 APK / 无第三方依赖 / 无 Gradle。
 
-**[⬇ 下载 xuexibutong-v14.apk](https://github.com/lmy18837613075/xuexibutong/releases/download/v14/xuexibutong-v14.apk)**（184.9 KB） · [Releases](https://github.com/lmy18837613075/xuexibutong/releases)
+**[⬇ 下载 xuexibutong-v15.apk](https://github.com/lmy18837613075/xuexibutong/releases/download/v15/xuexibutong-v15.apk)**（196.9 KB） · [Releases](https://github.com/lmy18837613075/xuexibutong/releases)
 
-**含「分享代签」的最新构建**（193 KB，签名与旧版一致，可直接覆盖安装）：http://47.105.119.112/s/static/xuexibutong-v14.apk
+**备用下载**（同一份，签名一致可直接覆盖安装）：http://47.105.119.112/s/static/xuexibutong-v15.apk
 
 ```
 release/xuexibutong-v13.apk   132.9 KB   # 只有作业清单
 release/xuexibutong-v14.apk   188.9 KB   # + 代签到 + 分享代签
+release/xuexibutong-v15.apk   196.9 KB   # + 走班级群消息扫签到（不再逐门课拉 activelist）
 ```
 包名 `com.dsh.cxtodo`，minSdk 23，targetSdk 34。debug 签名（`CN=Android Debug`），**签名必须沿用同一份 keystore 才能覆盖升级**——换签会报 `INSTALL_FAILED_UPDATE_INCOMPATIBLE`，只能先卸载（会清本地登录态）。
 
@@ -82,13 +83,26 @@ GET .../mooc-ans{path}&start=0&size=50                             # 作业/考�
 
 ---
 
-## 代签到是怎么做的（v14）
+## 代签到是怎么做的（v15）
 
 签到不经过 App、不点无障碍，直接走学习通的 PPT 签到协议（链路与
 [cxOrz/chaoxing-signin](https://github.com/cxOrz/chaoxing-signin) 的服务端、
 [aquamarine5/ChaoxingSignFaker](https://github.com/aquamarine5/ChaoxingSignFaker) 的 signer 对齐）：
 
+扫描走两条路，**默认先走消息通道**：
+
 ```
+# 通道 A：班级群消息（首选，v15 起）
+GET  sso.chaoxing.com/apis/login/userLogin4Uname.do            → msg.accountInfo.imAccount{username,password}
+POST a1-vip6.easemob.com/cx-dev/cxstudy/token                  → access_token（环信 Easemob）
+GET  .../users/<username>/joined_chatgroups?detail=true        → 班级群列表（群名=课程名）
+POST .../users/<username>/messageroaming
+     {"queue":"<chatId>@conference.easemob.com","start":"-1","end":"-1"}
+     → 消息 msg 字段 Base64 → protobuf；直接正则取附件里的
+       newsign/preSign?courseId=&classId=&activePrimaryId=&... 三元组
+       + "title":"位置签到" + "subTitle":"11-27 08:18" + "atype":2
+
+# 通道 B：逐门课程（消息通道失败时回退）
 GET  /visit/courses                                            → 课程四元组
 GET  mobilelearn/v2/apis/active/student/activelist             → 课程活动列表
      ?courseId=&classId=&fid=0&showNotStartedActive=0
@@ -99,6 +113,15 @@ GET  mobilelearn/pptSign/analysis?aid=  →  code='+'(hex)'
 GET  mobilelearn/pptSign/analysis2?code=
 POST mobilelearn/pptSign/stuSignajax                          → 正式签到（form）
 ```
+
+为什么要换：老师发起签到后，学习通会在班级 IM 群里推一条 `attachmentType=15` 的附件消息，
+附件里直接写着签到入口 `activePrimaryId`、课程、开始时间和类型名。所以**不必再逐门课程
+请求 activelist**（36 门课 36 个大 JSON），只要拉群消息就能列出现场签到；拿到 id 后再用
+`getPPTActiveInfo` 补一次 `otherId`（窗口内通常 0~3 条，历史调试可用
+`adb shell am start -n com.dsh.cxtodo/.SignActivity --es window 604800000`）。
+
+实测（39 个班级群、16 条历史签到消息）：token → 群列表 → 39 条漫游消息并发 6 路共 3 秒，
+历史窗口下 12 条消息全部还原出正确类型（二维码 2 / 位置 4 / 签到码 5）。
 
 类型（`otherId`）与提交参数：
 
@@ -116,8 +139,8 @@ POST mobilelearn/pptSign/stuSignajax                          → 正式签到�
 
 界面上能做的：
 
-- **扫描签到**：课程 → 活动，列表按类型给色点与徽章，卡片带「开始时间 / 剩余时间」
-- **自动签到**：开关打开后页面存活期间每 60 秒轮询（课程列表复用，不重复拉），普通/拍照/已设位置的位置签到自动提交；手势、签到码、二维码留给人填码
+- **扫描签到**：读班级群消息拿现场签到（失败回退逐门课程），列表按类型给色点与徽章，卡片带「开始时间 / 剩余时间」
+- **自动签到**：开关打开后页面存活期间每 60 秒轮询（走消息通道，不再逐门课拉 activelist），普通/拍照/已设位置的位置签到自动提交；手势、签到码、二维码留给人填码
 - **手动签到**：粘贴二维码链接 / `SIGNIN:` 内容 / 纯 activeId，自动判类型后预签 + 正式签
 - **位置**：手填经纬度或点「取当前定位」（要定位权限），存本地复用；超范围时提示距签到点多少米
 - 签到结果落到卡片（成功/失败原因）+ 状态行，长按状态行复制日志

@@ -210,6 +210,12 @@ public class CxSignClient {
     public static ScanResult scan(Account acc, List<CxClient.Course> cached, Progress p,
                                   boolean[] cancel, long windowMs) {
         ScanResult r = new ScanResult();
+        // 首选消息通道：读班级群 IM 消息，直接拿到 activeId，不必逐门课程请求 activelist
+        if (CxImClient.scanInto(acc, r, p, cancel, windowMs)) {
+            return r;
+        }
+        r.items.clear();
+        r.debug.append("im 不可用，回退逐课程扫描\n");
         List<CxClient.Course> courses = (cached != null && !cached.isEmpty())
                 ? cached : CxClient.fetchCourses(acc.cookie, r.debug);
         r.courses = courses;
@@ -330,6 +336,11 @@ public class CxSignClient {
             out.add(a);
         }
         return out;
+    }
+
+    /** 给 IM 通道复用：用消息里的 activeId 补 otherId/位置/结束时间。 */
+    static void fillInfoFor(Account acc, Activity a, ScanResult r) {
+        fillInfo(acc, a, r);
     }
 
     /** 活动详情：补 otherId/ifphoto/位置点/验证码/结束时间。失败保留 activelist 里的值。 */

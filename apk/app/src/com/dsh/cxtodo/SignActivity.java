@@ -83,6 +83,12 @@ public class SignActivity extends Activity {
     private LocationCallback pendingLoc;
     private List<CxClient.Course> courseCache;
     private boolean demoMode = false;
+    /** adb 调试：--el window 2592000000 放宽扫描时间窗（默认 3 小时） */
+    private long winOverride = 0;
+
+    private long windowMs() {
+        return winOverride > 0 ? winOverride : 3L * 60 * 60 * 1000;
+    }
 
     private int cPrimary;
     private int cFg;
@@ -108,6 +114,16 @@ public class SignActivity extends Activity {
         buildUi();
         setContentView(root);
         demoMode = getIntent().getBooleanExtra("demo", false);
+        winOverride = getIntent().getLongExtra("window", 0);
+        if (winOverride <= 0) {
+            String ws = getIntent().getStringExtra("window");
+            if (ws != null) {
+                try {
+                    winOverride = Long.parseLong(ws.trim());
+                } catch (Exception ignored) {
+                }
+            }
+        }
         acc = CxSignClient.account(cookie, ensureDeviceCode());
         if (demoMode) {
             // 演示数据：不联网，只看卡片/按钮/类型渲染
@@ -575,7 +591,7 @@ public class SignActivity extends Activity {
                             }
                         });
                     }
-                }, cancelFlag, 3L * 60 * 60 * 1000);
+                }, cancelFlag, windowMs());
                 if (r.courses != null && !r.courses.isEmpty()) {
                     courseCache = r.courses;
                 }
@@ -592,7 +608,9 @@ public class SignActivity extends Activity {
                         if (res.error != null) {
                             setStatus(res.error);
                         } else {
-                            setStatus(res.scanned + " 门课 · " + acts.size() + " 个签到 · "
+                            String src = res.courses == null || res.courses.isEmpty()
+                                    ? res.courseCount + " 个群" : res.scanned + " 门课";
+                            setStatus(src + " · " + acts.size() + " 个签到 · "
                                     + timeOf(lastScan) + (autoOn ? " · 自动值守" : ""));
                         }
                         if (autoOn) {
