@@ -38,6 +38,7 @@ STATIC = os.path.join(ROOT, "static")
 APP_KEY = os.environ.get("CXSHARE_KEY", "CHANGE_ME_BEFORE_DEPLOY")
 OBF_KEY = b"xuexibutong-2026-cxshare"
 PORT = int(os.environ.get("CXSHARE_PORT", "8093"))
+FETCH = os.environ.get("CXSHARE_FETCH", "")
 TTL_DEFAULT = 7200
 TTL_MAX = 6 * 3600
 WINDOW_MS = 3 * 3600 * 1000
@@ -152,8 +153,29 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 _opener = urllib.request.build_opener(_NoRedirect)
 
 
+def _via_fetch(method, url, cookie, referer, form, follow, timeout):
+    payload = {
+        "url": url, "method": method, "cookie": cookie or "",
+        "referer": referer or "", "form": form,
+        "follow": bool(follow), "timeout": timeout,
+    }
+    req = urllib.request.Request(FETCH, data=json.dumps(payload).encode("utf-8"), method="POST")
+    req.add_header("Content-Type", "application/json")
+    r = urllib.request.urlopen(req, timeout=timeout + 15)
+    d = json.loads(r.read().decode("utf-8"))
+    return int(d.get("code") or 0), d.get("text") or ""
+
+
 def http_req(method, url, cookie, referer, form=None, follow=False, timeout=15):
-    """返回 (code, text)；失败返回 (0, 错误串)。follow=True 时跟随跳转。"""
+    """返回 (code, text)；失败返回 (0, 错误串)。follow=True 时跟随跳转。
+
+    配置了 CXSHARE_FETCH 时，真正的请求交给家庭宽带那台机器发（机房 IP 会被学习通 403）。
+    """
+    if FETCH and ("chaoxing.com" in url or "aichaoxing.com" in url):
+        try:
+            return _via_fetch(method, url, cookie, referer, form, follow, timeout)
+        except Exception as e:
+            return 0, "relay:" + str(e)
     data = None
     if form is not None:
         data = urllib.parse.urlencode(form).encode("utf-8")

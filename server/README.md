@@ -82,6 +82,71 @@ curl -s http://HOST/s/health              # {"ok": true}
 curl -s -o /dev/null -w '%{http_code}\n' http://HOST/s/t/deadbeefdeadbeefdeadbeefdeadbeef  # 404
 ```
 
+## 关键坑：机房 IP 直连学习通是 403
+
+阿里云这类机房 IP 访问 `mooc1.chaoxing.com` 会直接返回 403，页面里把 uid 和**你的出口 IP** 一起印出来：
+
+```
+很抱歉，您没有权限访问这个页面！
+403243469
+47.105.119.112
+```
+
+所以协议请求不能从 VPS 发出。改成「VPS 只做页面与调度，真正的请求回家里发出」：
+
+```
+App ──► VPS /s/api/session            存会话，换 token
+好友浏览器 ──► VPS /s/t/<token>        页面
+                    │
+                    │ 需要课程/活动/签到数据
+                    ▼
+              VPS /fetch/  ──frp(fetch.frp)──►  家里 127.0.0.1:8094 (fetch-worker.py)
+                                                        │
+                                                        ▼
+                                              mobilelearn.chaoxing.com
+```
+
+`fetch-worker.py` 只放行 `*.chaoxing.com` / `*.aichaoxing.com`（白名单，不是开放代理）。
+
+### 三条链路都得在线
+
+| 组件 | 位置 | 启动 |
+| --- | --- | --- |
+| `cxshare.service` | VPS | `systemctl enable --now cxshare` |
+| `frpc`（含 `cx-fetch` proxy） | 家里 | `frpc-silent.vbs` / `start-relay.bat` 配套 |
+| `fetch-worker.py` | 家里 | `server/start-relay.bat`（会自己循环重启） |
+
+家里这台不在线时，代签页会显示「拿不到课程列表，登录可能已失效」——实际是中继断了。
+
+### 相关配置
+
+`frpc.toml`：
+
+```toml
+[[proxies]]
+name = "cx-fetch"
+type = "http"
+localIP = "127.0.0.1"
+localPort = 8094
+customDomains = ["fetch.frp"]
+```
+
+nginx（`/etc/nginx/snippets/yg-cxfetch.inc`）：
+
+```nginx
+location ^~ /fetch/ {
+    proxy_pass http://127.0.0.1:8080/;      # frps 的 vhost
+    proxy_set_header Host fetch.frp;
+    proxy_read_timeout 120s;
+}
+```
+
+`cxshare.service` 里加一条环境变量，服务端就会把 chaoxing 域名的请求转发给中继（没配就直连，只有机房以外才通）：
+
+```
+Environment=CXSHARE_FETCH=http://127.0.0.1/fetch/fetch
+```
+
 ## App 侧对接
 
 `apk/app/src/com/dsh/cxtodo/CxShare.java`：
