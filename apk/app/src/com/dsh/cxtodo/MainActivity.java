@@ -43,7 +43,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 作业呢：学习通作业收集。
+ * 学习不通：学习通作业收集。
  *
  * 数据：扫描结果缓存到本地，打开秒显上次数据并后台刷新；
  * 课程学期判定与作业抓取见 CxClient / Term。
@@ -401,8 +401,23 @@ public class MainActivity extends Activity {
         LinearLayout dockRow = new LinearLayout(this);
         dockRow.setPadding(dp(10), 0, dp(10), 0);
         dockRow.setGravity(Gravity.CENTER_VERTICAL);
-        dockRow.addView(actionBtn, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(46)));
+        dockRow.addView(actionBtn, new LinearLayout.LayoutParams(0, dp(46), 1f));
+
+        // 代签到入口：协议签到页，见 SignActivity / CxSignClient
+        TextView signBtn = text("签到", 15, 0xFF3B2A66, SANS_MEDIUM);
+        signBtn.setGravity(Gravity.CENTER);
+        signBtn.setIncludeFontPadding(false);
+        signBtn.setBackground(new RippleDrawable(
+                ColorStateList.valueOf(0x1F6C4BB6), round(0x33FFFFFF, 24, 0x59FFFFFF), null));
+        signBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new Intent(MainActivity.this, SignActivity.class));
+            }
+        });
+        LinearLayout.LayoutParams signLp = new LinearLayout.LayoutParams(dp(92), dp(46));
+        signLp.leftMargin = dp(8);
+        dockRow.addView(signBtn, signLp);
         dock.addView(dockRow, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(64)));
 
@@ -1672,7 +1687,7 @@ public class MainActivity extends Activity {
         new AlertDialog.Builder(this)
                 .setTitle("开启「自动跳转」？")
                 .setMessage("开启后，点作业卡片会直接打开学习通并自动进入对应作业。\n\n"
-                        + "路径：设置 → 无障碍 → 已下载的应用 → 作业呢 → 开启。\n\n"
+                        + "路径：设置 → 无障碍 → 已下载的应用 → 学习不通 → 开启。\n\n"
                         + "长按卡片可在应用内打开网页版。")
                 .setPositiveButton("去开启", new android.content.DialogInterface.OnClickListener() {
                     @Override

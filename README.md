@@ -1,13 +1,16 @@
-# 作业呢 · zuoyene
+# 学习不通 · zuoyene
 
 把散在几十门课里的学习通（超星）作业和考试，拉成一张能一眼看完的清单；点一条，直接进到学习通里那份作业的详情页。
 
+> **免责声明**：本项目是**第三方个人学习项目**，与超星 / 学习通官方无任何关联、未获授权或认可，不含其任何代码与资源。仅限**本人账号、本人课程**自用，**禁止商业使用、代刷代签服务、批量账号操作**。软件按「现状」提供，不担保任何结果，账号风控、成绩与数据风险由使用者自负；Cookie 与坐标只存本机，无任何上报。完整条款见 [DISCLAIMER.md](DISCLAIMER.md)。
+
 Android 6.0+ / 单 APK / 无第三方依赖 / 无 Gradle。
 
-**[⬇ 下载 zuoyene-v13.apk](https://github.com/lmy18837613075/zuoyene/releases/download/v13/zuoyene-v13.apk)**（132.9 KB） · [Releases](https://github.com/lmy18837613075/zuoyene/releases)
+**[⬇ 下载 zuoyene-v14.apk](https://github.com/lmy18837613075/zuoyene/releases/download/v14/zuoyene-v14.apk)**（184.9 KB） · [Releases](https://github.com/lmy18837613075/zuoyene/releases)
 
 ```
-release/zuoyene-v13.apk   132.9 KB
+release/zuoyene-v13.apk   132.9 KB   # 只有作业清单
+release/zuoyene-v14.apk   184.9 KB   # + 代签到
 ```
 包名 `com.dsh.cxtodo`，minSdk 23，targetSdk 34。
 
@@ -22,6 +25,7 @@ release/zuoyene-v13.apk   132.9 KB
 | 缓存优先 | 打开秒显上次结果，同时后台刷新，顶部标「缓存于 HH:mm」 |
 | 自定义作业 | hero 里「＋ 手动」加一条：标题必填，课程/截止选填 |
 | 一键进入 | 点卡片 → 拉起学习通 → 无障碍服务自动导航到那份作业（实测 **8.6 秒**） |
+| **代签到** | 底部「签到」进协议签到页：扫描课程里进行中的签到，普通/拍照/手势/位置/二维码/签到码六种类型都能提交；可开自动值守，每 60 秒自查一轮 |
 | 应用内浏览 | 长按卡片在 app 内 WebView 打开，不想跳 app 时用 |
 | 诊断 | 扫描细节全屏等宽字体展示，可一键复制 |
 
@@ -65,7 +69,7 @@ GET .../mooc-ans{path}&start=0&size=50                             # 作业/考�
 落点 com.chaoxing.mobile.webapp.ui.WebAppCommonViewer
 ```
 
-实现上踩平过的坑，都写在 [apk/README-v13.md](apk/README-v13.md)：
+实现上踩平过的坑，都写在 [apk/README-v13.md](apk/README-v13.md)（v14 的代签到实现细节在 [apk/README-v14.md](apk/README-v14.md)）：
 
 - `getRootInActiveWindow()` 在学习通身上只返回 **1 个空壳子节点** → 改用 `getWindows()` 遍历所有窗口，取节点最多的那个学习通窗口
 - 「作业」用精确匹配永远匹配不到，实际文本是 **「作业/考试」** → 包含匹配 + 「更多」兜底
@@ -74,6 +78,48 @@ GET .../mooc-ans{path}&start=0&size=50                             # 作业/考�
 - MIUI 把 `am start` 到已有任务当成「从最近任务启动」，不投递新 Intent → 调试改用广播
 
 ---
+
+## 代签到是怎么做的（v14）
+
+签到不经过 App、不点无障碍，直接走学习通的 PPT 签到协议（链路与
+[cxOrz/chaoxing-signin](https://github.com/cxOrz/chaoxing-signin) 的服务端、
+[aquamarine5/ChaoxingSignFaker](https://github.com/aquamarine5/ChaoxingSignFaker) 的 signer 对齐）：
+
+```
+GET  /visit/courses                                            → 课程四元组
+GET  mobilelearn/v2/apis/active/student/activelist             → 课程活动列表
+     ?courseId=&classId=&fid=0&showNotStartedActive=0
+     过滤 type∈{2,74} + status=1 + 开始 3 小时内
+GET  mobilelearn/v2/apis/active/getPPTActiveInfo?activeId=     → 类型/拍照/位置点/验证码/结束时间
+GET  mobilelearn/newsign/preSign?courseId=&classId=&activePrimaryId=&...&uid=
+GET  mobilelearn/pptSign/analysis?aid=  →  code='+'(hex)'
+GET  mobilelearn/pptSign/analysis2?code=
+POST mobilelearn/pptSign/stuSignajax                          → 正式签到（form）
+```
+
+类型（`otherId`）与提交参数：
+
+| otherId | 类型 | 额外参数 |
+| --- | --- | --- |
+| 0 | 普通签到（`ifphoto=1` 时拍照） | `objectId` 可选，不带即无图直签 |
+| 2 | 二维码签到 | `enc`（二维码里的参数） |
+| 3 | 手势签到 | `signCode` = 九点阵连线顺序，如 `12369` |
+| 4 | 位置签到 | `address` + `latitude/longitude` + `locationResult` JSON + `ifTiJiao=1` |
+| 5 | 签到码签到 | `signCode` = 老师给的 4 位码 |
+
+返回体是裸文本，按语义归类提示：`success` / `success2`（已结束或迟到）/`您已签到过了` /
+`fail-need-qrcode`（要 enc）/`errorLocation_米数`（超范围）/`validate_*`（滑块）/
+`[face]`（人脸）/`同一设备不允许重复签到`。
+
+界面上能做的：
+
+- **扫描签到**：课程 → 活动，列表按类型给色点与徽章，卡片带「开始时间 / 剩余时间」
+- **自动签到**：开关打开后页面存活期间每 60 秒轮询（课程列表复用，不重复拉），普通/拍照/已设位置的位置签到自动提交；手势、签到码、二维码留给人填码
+- **手动签到**：粘贴二维码链接 / `SIGNIN:` 内容 / 纯 activeId，自动判类型后预签 + 正式签
+- **位置**：手填经纬度或点「取当前定位」（要定位权限），存本地复用；超范围时提示距签到点多少米
+- 签到结果落到卡片（成功/失败原因）+ 状态行，长按状态行复制日志
+
+约束：整个过程不需要无障碍服务，也不需要学习通 App 在前台。
 
 ## 构建
 
@@ -91,8 +137,8 @@ powershell -ExecutionPolicy Bypass -File apk\build.ps1
 
 ## 安装与开启跳转
 
-1. 装 `release/zuoyene-v13.apk`
-2. **设置 → 无障碍 → 已下载的应用 → 作业呢 → 作业跳转 → 开启**
+1. 装 `release/zuoyene-v14.apk`
+2. **设置 → 无障碍 → 已下载的应用 → 学习不通 → 作业跳转 → 开启**
 3. app 内首次点卡片若服务没开，会弹三选一：`去开启` / `应用内打开` / `取消`
 
 HyperOS / MIUI 上要注意：
@@ -120,6 +166,9 @@ adb logcat -s CxJump     # 每步 tick step=N + 当前页面文本快照
 - 只有 Android 端，没有 iOS
 - 只验证过本机 HyperOS（25019PNF3C）与 Android 14 模拟器，其它 ROM 未测
 - 抓取依赖登录 Cookie，登录态过期需要重新输账号
+- 签到只做协议层：手势码/签到码/二维码要人工输入（包内没有二维码解码），滑块验证码与人脸核验过不了，这两类只能去 App 里签
+- 位置签到提交的是坐标，服务端仍按老师设的点算距离，超范围会以 `errorLocation_米数` 拒绝
+- 「自动签到」只在签到页存活时轮询，App 被清后台就停；同设备重复签到会被服务端拦
 
 ---
 
@@ -134,4 +183,8 @@ adb logcat -s CxJump     # 每步 tick step=N + 当前页面文本快照
 
 ## License
 
-MIT
+[MIT](LICENSE) —— 按「现状」提供，含完整免责条款。
+
+使用范围与责任划分见 [DISCLAIMER.md](DISCLAIMER.md)：第三方个人项目、与超星/学习通无关联、仅限本人账号自用、禁止商业使用与代刷代签服务、数据只存本地。
+
+签到的协议链路参考了两个开源项目的公开实现（[chaoxing-signin](https://github.com/cxOrz/chaoxing-signin) MIT、[ChaoxingSignFaker](https://github.com/aquamarine5/ChaoxingSignFaker) AGPL-3.0），本项目为独立 Java 实现，未包含其源代码。

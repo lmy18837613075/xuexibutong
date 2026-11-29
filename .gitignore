@@ -4,5 +4,7 @@ build/
 *.log
 *.class
 *.dex
+*.idsig
+apk/keystore/
 .idea/
 .DS_Store

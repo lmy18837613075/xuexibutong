@@ -64,6 +64,44 @@ public class CxClient {
         void step(int done, int total, String course);
     }
 
+    /** 签到模块只需要课程四元组，不关心作业。 */
+    public static final class Course {
+        public String courseId = "";
+        public String classId = "";
+        public String cpi = "0";
+        public String name = "";
+    }
+
+    /**
+     * 只拉课程列表（签到模块用）：GET /visit/courses → courseId/classId/cpi/name。
+     * 不判学期、不发作业请求，失败返回空列表。
+     */
+    public static List<Course> fetchCourses(String cookie, StringBuilder debug) {
+        List<Course> out = new ArrayList<Course>();
+        ScanResult r = new ScanResult();
+        String html = get(MOOC + "/visit/courses", cookie, MOOC + "/", r);
+        if (debug != null) {
+            debug.append(r.debug);
+        }
+        if (html == null) {
+            return out;
+        }
+        List<String[]> raw = parseCourses(html);
+        for (int i = 0; i < raw.size(); i++) {
+            String[] a = raw.get(i);
+            Course c = new Course();
+            c.courseId = a[0];
+            c.classId = a[1];
+            c.cpi = a[2];
+            c.name = a[3];
+            out.add(c);
+        }
+        if (debug != null) {
+            debug.append("sign-courses=").append(out.size()).append('\n');
+        }
+        return out;
+    }
+
     private static final String MOOC = "https://mooc1.chaoxing.com";
     private static final String UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
             + " (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
