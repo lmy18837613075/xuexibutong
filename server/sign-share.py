@@ -676,12 +676,22 @@ class Handler(BaseHTTPRequestHandler):
             if not s:
                 return self._send(404, ERROR_PAGE, "text/html; charset=utf-8")
             return self._send(200, PAGE.replace("__TOKEN__", token), "text/html; charset=utf-8")
-        if path == "/static/jsQR.js":
-            p = os.path.join(STATIC, "jsQR.js")
+        if path.startswith("/static/"):
+            name = os.path.basename(path[len("/static/"):])
+            if not re.match(r"^[A-Za-z0-9._-]+$", name or ""):
+                return self._json({"error": "bad path"}, 400)
+            p = os.path.join(STATIC, name)
             if not os.path.isfile(p):
-                return self._json({"error": "missing jsQR"}, 404)
+                return self._json({"error": "not found"}, 404)
+            ctype = "application/octet-stream"
+            if name.endswith(".js"):
+                ctype = "application/javascript; charset=utf-8"
+            elif name.endswith(".apk"):
+                ctype = "application/vnd.android.package-archive"
+            elif name.endswith(".png"):
+                ctype = "image/png"
             with open(p, "rb") as f:
-                return self._send(200, f.read(), "application/javascript; charset=utf-8")
+                return self._send(200, f.read(), ctype)
         if path == "/api/state":
             return self.api_state(q)
         if path == "/" or path == "/health":
