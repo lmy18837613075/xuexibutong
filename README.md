@@ -12,7 +12,7 @@ Android 6.0+ / 单 APK / 无第三方依赖 / 无 Gradle。
 release/xuexibutong-v13.apk   132.9 KB   # 只有作业清单
 release/xuexibutong-v14.apk   184.9 KB   # + 代签到
 ```
-包名 `com.dsh.cxtodo`，minSdk 23，targetSdk 34。
+包名 `com.dsh.cxtodo`，minSdk 23，targetSdk 34。debug 签名（`CN=Android Debug`），**签名必须沿用同一份 keystore 才能覆盖升级**——换签会报 `INSTALL_FAILED_UPDATE_INCOMPATIBLE`，只能先卸载（会清本地登录态）。
 
 ---
 
