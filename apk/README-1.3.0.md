@@ -1,6 +1,6 @@
-# 学习不通 v13 · 学习通作业收集
+# 学习不通 1.3.0 · 学习通作业收集
 
-APK：`xuexibutong-v13.apk`（132.9 KB，minSdk 23 / Android 6.0+，targetSdk 34，应用名「学习不通」）
+APK：`xuexibutong-1.3.0.apk`（132.9 KB，minSdk 23 / Android 6.0+，targetSdk 34，应用名「学习不通」）
 
 ## v13：手动作业 + 点卡片自动进入学习通对应作业
 

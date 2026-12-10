@@ -6,14 +6,17 @@
 
 Android 6.0+ / 单 APK / 无第三方依赖 / 无 Gradle。
 
-**[⬇ 下载 xuexibutong-v15.apk](https://github.com/lmy18837613075/xuexibutong/releases/download/v15/xuexibutong-v15.apk)**（196.9 KB） · [Releases](https://github.com/lmy18837613075/xuexibutong/releases)
+**[⬇ 下载 xuexibutong-1.5.1.apk](https://github.com/lmy18837613075/xuexibutong/releases/download/1.5.1/xuexibutong-1.5.1.apk)**（200.9 KB） · [Releases](https://github.com/lmy18837613075/xuexibutong/releases)
 
-**备用下载**（同一份，签名一致可直接覆盖安装）：http://47.105.119.112/s/static/xuexibutong-v15.apk
+**备用下载**（同一份，签名一致可直接覆盖安装）：http://47.105.119.112/s/static/xuexibutong-1.5.1.apk
+
+版本号统一三段式 `主.次.修订`（`major.minor.patch`），三处始终一致：`AndroidManifest.xml` 的 `versionName`、`release/xuexibutong-<版本>.apk` 文件名、Releases tag。`versionCode = 主*10000 + 次*100 + 修订`（1.5.1 → 10501），`build.ps1` 会校验两者匹配并在签名后自动复制发版副本。次版本号对应一个功能块，修订号只放同一功能内的修复。
 
 ```
-release/xuexibutong-v13.apk   132.9 KB   # 只有作业清单
-release/xuexibutong-v14.apk   188.9 KB   # + 代签到 + 分享代签
-release/xuexibutong-v15.apk   196.9 KB   # + 走班级群消息扫签到（不再逐门课拉 activelist）
+release/xuexibutong-1.3.0.apk   132.9 KB   # 作业清单（原 v13）
+release/xuexibutong-1.4.0.apk   188.9 KB   # + 代签到 + 分享代签（原 v14）
+release/xuexibutong-1.5.0.apk   196.9 KB   # + 走班级群消息扫签到，不再逐门课拉 activelist（原 v15）
+release/xuexibutong-1.5.1.apk   200.9 KB   # + 应用内跳转先落 i.chaoxing.com/base 入口，修 3004
 ```
 包名 `com.dsh.cxtodo`，minSdk 23，targetSdk 34。debug 签名（`CN=Android Debug`），**签名必须沿用同一份 keystore 才能覆盖升级**——换签会报 `INSTALL_FAILED_UPDATE_INCOMPATIBLE`，只能先卸载（会清本地登录态）。
 
@@ -73,7 +76,7 @@ GET .../mooc-ans{path}&start=0&size=50                             # 作业/考�
 落点 com.chaoxing.mobile.webapp.ui.WebAppCommonViewer
 ```
 
-实现上踩平过的坑，都写在 [apk/README-v13.md](apk/README-v13.md)（v14 的代签到实现细节在 [apk/README-v14.md](apk/README-v14.md)，v15 的消息通道在 [apk/README-v15.md](apk/README-v15.md)）：
+实现上踩平过的坑，都写在 [apk/README-1.3.0.md](apk/README-1.3.0.md)（1.4.0 的代签到实现细节在 [apk/README-1.4.0.md](apk/README-1.4.0.md)，1.5.0 的消息通道在 [apk/README-1.5.0.md](apk/README-1.5.0.md)，1.5.1 的入口页修复与版本号规范在 [apk/README-1.5.1.md](apk/README-1.5.1.md)）：
 
 - `getRootInActiveWindow()` 在学习通身上只返回 **1 个空壳子节点** → 改用 `getWindows()` 遍历所有窗口，取节点最多的那个学习通窗口
 - 「作业」用精确匹配永远匹配不到，实际文本是 **「作业/考试」** → 包含匹配 + 「更多」兜底
@@ -83,7 +86,7 @@ GET .../mooc-ans{path}&start=0&size=50                             # 作业/考�
 
 ---
 
-## 代签到是怎么做的（v15）
+## 代签到是怎么做的（1.5.0）
 
 签到不经过 App、不点无障碍，直接走学习通的 PPT 签到协议（链路与
 [cxOrz/chaoxing-signin](https://github.com/cxOrz/chaoxing-signin) 的服务端、
@@ -92,7 +95,7 @@ GET .../mooc-ans{path}&start=0&size=50                             # 作业/考�
 扫描走两条路，**默认先走消息通道**：
 
 ```
-# 通道 A：班级群消息（首选，v15 起）
+# 通道 A：班级群消息（首选，1.5.0 起）
 GET  sso.chaoxing.com/apis/login/userLogin4Uname.do            → msg.accountInfo.imAccount{username,password}
 POST a1-vip6.easemob.com/cx-dev/cxstudy/token                  → access_token（环信 Easemob）
 GET  .../users/<username>/joined_chatgroups?detail=true        → 班级群列表（群名=课程名）
@@ -183,7 +186,7 @@ powershell -ExecutionPolicy Bypass -File apk\build.ps1
 
 ## 安装与开启跳转
 
-1. 装 `release/xuexibutong-v15.apk`
+1. 装 `release/xuexibutong-1.5.1.apk`
 2. **设置 → 无障碍 → 已下载的应用 → 学习不通 → 作业跳转 → 开启**
 3. app 内首次点卡片若服务没开，会弹三选一：`去开启` / `应用内打开` / `取消`
 
@@ -222,7 +225,7 @@ adb logcat -s CxJump     # 每步 tick step=N + 当前页面文本快照
 
 这个项目从头到尾是在**许多硅基朋友的帮助下完成的** —— 从需求拆解、UI 重做、协议勘察、真机调试到逐条修 bug，整个协作过程本身就是这件事的一部分，值得写在这里：
 
-- **架构与迭代**：v1 到 v13 的每一轮，折叠分区、缓存优先渲染、下拉刷新、玻璃拟态视觉重做，都是在对话里反复推翻重来的结果
+- **架构与迭代**：从早期 v1 到 1.3.0 的每一轮，折叠分区、缓存优先渲染、下拉刷新、玻璃拟态视觉重做，都是在对话里反复推翻重来的结果
 - **协议勘察**：从 868 个 Activity 的 manifest 里筛候选、穷举 `cxstudy://` 的十几种变体、判定梆梆加固（`dexdump` 断在 `com/secneo/apkwrapper/a`）—— 每一步都是先取证再下结论，不是猜的
 - **无障碍状态机**：`getRootInActiveWindow()` 空壳、精确匹配失配、「作业/考试」实测、「包可见性」返回 null、MIUI 吞掉 `onNewIntent` —— 四个关键 bug 都是靠 `adb logcat -s CxJump` 的逐步日志定位的
 - **真机调试**：`uiautomator dump` 看节点树、`dumpsys window` 看落点 Activity、广播注入绕开 MIUI 的 am 限制

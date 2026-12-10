@@ -27,6 +27,26 @@ foreach ($p in @($aapt2, $zipalign, $apksigner, $d8, $androidJar, "$jdk\bin\java
 $env:JAVA_HOME = $jdk
 $env:Path = "$jdk\bin;$env:Path"
 
+# 版本号统一在 AndroidManifest.xml 维护（三段式 major.minor.patch），产物按它命名
+$manifestText = Get-Content (Join-Path $root 'app\AndroidManifest.xml') -Raw
+if ($manifestText -match 'android:versionName="([0-9]+\.[0-9]+\.[0-9]+)"') {
+    $ver = $Matches[1]
+} else {
+    throw 'AndroidManifest.xml 的 versionName 不是三段式（x.y.z）'
+}
+if ($manifestText -match 'android:versionCode="(\d+)"') {
+    $code = [int]$Matches[1]
+} else {
+    throw 'AndroidManifest.xml 缺 versionCode'
+}
+$expectCode = 0
+$parts = $ver.Split('.')
+$expectCode = [int]$parts[0] * 10000 + [int]$parts[1] * 100 + [int]$parts[2]
+if ($code -ne $expectCode) {
+    throw "versionCode=$code 与 versionName=$ver 不匹配，应为 $expectCode（major*10000+minor*100+patch）"
+}
+Write-Host "版本：$ver (code $code)" -ForegroundColor Cyan
+
 $build = Join-Path $root 'build'
 Remove-Item $build -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force "$build\gen", "$build\classes", "$build\dex" | Out-Null
@@ -88,4 +108,12 @@ if ($LASTEXITCODE -ne 0) { throw 'apksigner 失败' }
 & $apksigner verify --print-certs $outApk | Select-Object -First 4
 
 $size = [Math]::Round((Get-Item $outApk).Length / 1KB, 1)
+
+# 发版副本：release/xuexibutong-<版本>.apk，文件名与 versionName 一一对应
+$relDir = Join-Path (Split-Path -Parent $root) 'release'
+New-Item -ItemType Directory -Force $relDir | Out-Null
+$relApk = Join-Path $relDir "xuexibutong-$ver.apk"
+Copy-Item $outApk $relApk -Force
+
 Write-Host "`n构建完成：$outApk  ($size KB)" -ForegroundColor Green
+Write-Host "发版副本：$relApk" -ForegroundColor Green

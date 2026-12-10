@@ -75,6 +75,7 @@ public class MainActivity extends Activity {
     private WebView web;
     private WebView browseWeb;
     private TextView browseTitle;
+    private String browseNext = "";
     private View bottomBar;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -710,6 +711,15 @@ public class MainActivity extends Activity {
                 v.loadUrl(url);
                 return true;
             }
+
+            @Override
+            public void onPageFinished(WebView v, String url) {
+                if (browseNext.length() > 0 && url != null && url.contains("i.chaoxing.com/base")) {
+                    String next = browseNext;
+                    browseNext = "";
+                    v.loadUrl(next);
+                }
+            }
         });
         col.addView(browseWeb, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
@@ -784,6 +794,11 @@ public class MainActivity extends Activity {
 
     // ------------------------------------------------------------ 登录
 
+    /** 学习通网页入口。base 页带时间戳才会重新建立 WebView 会话，缺 t 直接进章节/作业页会报 3004。 */
+    private String baseUrl() {
+        return "https://i.chaoxing.com/base?ws=1&t=" + System.currentTimeMillis();
+    }
+
     private void showLogin() {
         if (webLayer == null) {
             return;
@@ -792,7 +807,7 @@ public class MainActivity extends Activity {
         if (bottomBar != null) {
             bottomBar.setVisibility(View.GONE);
         }
-        web.loadUrl("https://i.chaoxing.com/base");
+        web.loadUrl(baseUrl());
         startPollLogin();
     }
 
@@ -1917,9 +1932,26 @@ public class MainActivity extends Activity {
             }
             return;
         }
+        final String target = url == null ? "" : url;
         browseLayer.setVisibility(View.VISIBLE);
         browseTitle.setText(title == null ? "" : title);
-        browseWeb.loadUrl(url);
+        if (target.contains("chaoxing.com")) {
+            browseNext = target;
+            browseWeb.loadUrl(baseUrl());
+            ui.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    if (browseNext.length() > 0) {
+                        String next = browseNext;
+                        browseNext = "";
+                        browseWeb.loadUrl(next);
+                    }
+                }
+            }, 1500);
+        } else {
+            browseNext = "";
+            browseWeb.loadUrl(target);
+        }
     }
 
     private void hideBrowse() {

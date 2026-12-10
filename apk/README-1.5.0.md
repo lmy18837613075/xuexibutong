@@ -1,4 +1,4 @@
-# v15：签到扫描改走班级群消息（环信 IM）
+# 学习不通 1.5.0：签到扫描改走班级群消息（环信 IM）
 
 v14 的扫描是「课程 → 活动」：`/visit/courses` 拿 36 门课，再对每门课请求一次
 `v2/apis/active/student/activelist`，每条候选活动再补一次 `getPPTActiveInfo`。

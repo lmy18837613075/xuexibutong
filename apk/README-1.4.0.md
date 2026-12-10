@@ -1,6 +1,6 @@
-# 学习不通 v14 · 代签到
+# 学习不通 1.4.0 · 代签到
 
-APK：`release/xuexibutong-v14.apk`（184.9 KB，minSdk 23 / Android 6.0+，targetSdk 34，应用名「学习不通」）
+APK：`release/xuexibutong-1.4.0.apk`（184.9 KB，minSdk 23 / Android 6.0+，targetSdk 34，应用名「学习不通」）
 
 v14 只加了一件事：**代签到**。作业清单的抓取、四分区、无损跳转全部沿用 v13，没有改动。
 
@@ -156,7 +156,7 @@ app/src/com/dsh/cxtodo/
   MainActivity.java   dock 加「签到」按钮 → startActivity(SignActivity)
 ```
 
-Manifest 新增：`.SignActivity`、`ACCESS_FINE_LOCATION` / `ACCESS_COARSE_LOCATION`，versionCode 14 / versionName 1.4。
+Manifest 新增：`.SignActivity`、`ACCESS_FINE_LOCATION` / `ACCESS_COARSE_LOCATION`，versionCode 10400 / versionName 1.4.0（旧 v14 写作 14 / 1.4）。
 
 ## 10. 边界
 

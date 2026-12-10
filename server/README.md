@@ -117,7 +117,7 @@ mobilelearn / mooc1 / mooc1-api / data-xxt.aichaoxing，其余直连——这一
 
 ## 签到数据：走班级群消息（IM）
 
-和 App 侧同一套路（App 端是 `CxImClient.java`，见 [apk/README-v15.md](../apk/README-v15.md)）：
+和 App 侧同一套路（App 端是 `CxImClient.java`，见 [apk/README-1.5.0.md](../apk/README-1.5.0.md)）：
 
 ```
 GET  sso.chaoxing.com/apis/login/userLogin4Uname.do   → msg.accountInfo.imAccount{username,password}
