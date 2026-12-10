@@ -76,6 +76,7 @@ public class MainActivity extends Activity {
     private WebView browseWeb;
     private TextView browseTitle;
     private String browseNext = "";
+    private int bounceCount = 0;
     private View bottomBar;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -629,8 +630,20 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, String url) {
+                if (bounceBack(url)) {
+                    v.loadUrl(baseUrl());
+                    return true;
+                }
                 v.loadUrl(url);
                 return true;
+            }
+
+            @Override
+            public void onPageStarted(WebView v, String url, android.graphics.Bitmap icon) {
+                if (bounceBack(url)) {
+                    v.stopLoading();
+                    v.loadUrl(baseUrl());
+                }
             }
         });
         col.addView(web, new LinearLayout.LayoutParams(
@@ -708,8 +721,20 @@ public class MainActivity extends Activity {
         browseWeb.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, String url) {
+                if (bounceBack(url)) {
+                    v.loadUrl(baseUrl());
+                    return true;
+                }
                 v.loadUrl(url);
                 return true;
+            }
+
+            @Override
+            public void onPageStarted(WebView v, String url, android.graphics.Bitmap icon) {
+                if (bounceBack(url)) {
+                    v.stopLoading();
+                    v.loadUrl(baseUrl());
+                }
             }
 
             @Override
@@ -799,6 +824,21 @@ public class MainActivity extends Activity {
         return "https://i.chaoxing.com/base?ws=1&t=" + System.currentTimeMillis();
     }
 
+    /** 管理端页面不是学生入口：v1.chaoxing.com/manage?ws=2 与它的登录页在这里一律视为跑偏。 */
+    private boolean isManagePage(String url) {
+        return url != null && (url.contains("v1.chaoxing.com/manage")
+                || url.contains("/backSchool/toLogin"));
+    }
+
+    /** 跑偏计数，最多纠三次，避免 base 页自己又跳回管理端造成死循环。 */
+    private boolean bounceBack(String url) {
+        if (!isManagePage(url) || bounceCount >= 3) {
+            return false;
+        }
+        bounceCount++;
+        return true;
+    }
+
     private void showLogin() {
         if (webLayer == null) {
             return;
@@ -807,6 +847,7 @@ public class MainActivity extends Activity {
         if (bottomBar != null) {
             bottomBar.setVisibility(View.GONE);
         }
+        bounceCount = 0;
         web.loadUrl(baseUrl());
         startPollLogin();
     }
@@ -1933,6 +1974,7 @@ public class MainActivity extends Activity {
             return;
         }
         final String target = url == null ? "" : url;
+        bounceCount = 0;
         browseLayer.setVisibility(View.VISIBLE);
         browseTitle.setText(title == null ? "" : title);
         if (target.contains("chaoxing.com")) {

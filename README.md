@@ -6,17 +6,18 @@
 
 Android 6.0+ / 单 APK / 无第三方依赖 / 无 Gradle。
 
-**[⬇ 下载 xuexibutong-1.5.1.apk](https://github.com/lmy18837613075/xuexibutong/releases/download/1.5.1/xuexibutong-1.5.1.apk)**（200.9 KB） · [Releases](https://github.com/lmy18837613075/xuexibutong/releases)
+**[⬇ 下载 xuexibutong-1.5.2.apk](https://github.com/lmy18837613075/xuexibutong/releases/download/1.5.2/xuexibutong-1.5.2.apk)**（200.9 KB） · [Releases](https://github.com/lmy18837613075/xuexibutong/releases)
 
-**备用下载**（同一份，签名一致可直接覆盖安装）：http://47.105.119.112/s/static/xuexibutong-1.5.1.apk
+**备用下载**（同一份，签名一致可直接覆盖安装）：http://47.105.119.112/s/static/xuexibutong-1.5.2.apk
 
-版本号统一三段式 `主.次.修订`（`major.minor.patch`），三处始终一致：`AndroidManifest.xml` 的 `versionName`、`release/xuexibutong-<版本>.apk` 文件名、Releases tag。`versionCode = 主*10000 + 次*100 + 修订`（1.5.1 → 10501），`build.ps1` 会校验两者匹配并在签名后自动复制发版副本。次版本号对应一个功能块，修订号只放同一功能内的修复。
+版本号统一三段式 `主.次.修订`（`major.minor.patch`），三处始终一致：`AndroidManifest.xml` 的 `versionName`、`release/xuexibutong-<版本>.apk` 文件名、Releases tag。`versionCode = 主*10000 + 次*100 + 修订`（1.5.2 → 10502），`build.ps1` 会校验两者匹配并在签名后自动复制发版副本。次版本号对应一个功能块，修订号只放同一功能内的修复。
 
 ```
 release/xuexibutong-1.3.0.apk   132.9 KB   # 作业清单（原 v13）
 release/xuexibutong-1.4.0.apk   188.9 KB   # + 代签到 + 分享代签（原 v14）
 release/xuexibutong-1.5.0.apk   196.9 KB   # + 走班级群消息扫签到，不再逐门课拉 activelist（原 v15）
 release/xuexibutong-1.5.1.apk   200.9 KB   # + 应用内跳转先落 i.chaoxing.com/base 入口，修 3004
+release/xuexibutong-1.5.2.apk   200.9 KB   # + 拦掉 v1.chaoxing.com/manage?ws=2 管理端跑偏页
 ```
 包名 `com.dsh.cxtodo`，minSdk 23，targetSdk 34。debug 签名（`CN=Android Debug`），**签名必须沿用同一份 keystore 才能覆盖升级**——换签会报 `INSTALL_FAILED_UPDATE_INCOMPATIBLE`，只能先卸载（会清本地登录态）。
 
@@ -76,7 +77,7 @@ GET .../mooc-ans{path}&start=0&size=50                             # 作业/考�
 落点 com.chaoxing.mobile.webapp.ui.WebAppCommonViewer
 ```
 
-实现上踩平过的坑，都写在 [apk/README-1.3.0.md](apk/README-1.3.0.md)（1.4.0 的代签到实现细节在 [apk/README-1.4.0.md](apk/README-1.4.0.md)，1.5.0 的消息通道在 [apk/README-1.5.0.md](apk/README-1.5.0.md)，1.5.1 的入口页修复与版本号规范在 [apk/README-1.5.1.md](apk/README-1.5.1.md)）：
+实现上踩平过的坑，都写在 [apk/README-1.3.0.md](apk/README-1.3.0.md)（1.4.0 的代签到实现细节在 [apk/README-1.4.0.md](apk/README-1.4.0.md)，1.5.0 的消息通道在 [apk/README-1.5.0.md](apk/README-1.5.0.md)，1.5.1 的入口页修复与版本号规范在 [apk/README-1.5.1.md](apk/README-1.5.1.md)，1.5.2 的管理端拦截在 [apk/README-1.5.2.md](apk/README-1.5.2.md)）：
 
 - `getRootInActiveWindow()` 在学习通身上只返回 **1 个空壳子节点** → 改用 `getWindows()` 遍历所有窗口，取节点最多的那个学习通窗口
 - 「作业」用精确匹配永远匹配不到，实际文本是 **「作业/考试」** → 包含匹配 + 「更多」兜底
